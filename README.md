@@ -1,4 +1,4 @@
-# Joneydee M. Sison — Portfolio
+# Joneydee Sison — Portfolio
 
 Live site: https://joneydeesison.github.io/portfolio/
 

@@ -1,5 +1,5 @@
 /* =========================================================
-   Joneydee M. Sison — Portfolio behaviour
+   Joneydee Sison — Portfolio behaviour
    - Builds the Selected Work sliders from projects.js
    - Autoplays the most visible video (muted) while scrolling
    - Lazy-loads videos, custom controls with a timeline, contact form
