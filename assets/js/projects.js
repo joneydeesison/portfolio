@@ -55,10 +55,10 @@ window.PORTFOLIO = [
     blurb: "Weddings, performances, and live events cut to bring the day back to life.",
     videos: [
       { file: "gac-landscape", ratio: "16:9", tags: ["Live action", "Crowd moments", "Landscape recap"] },
-      { file: "gac-vertical", ratio: "9:16", tags: ["Vertical highlight", "Dance moments", "Social cut"] },
       { file: "manders-wedding", ratio: "16:9", tags: ["Ceremony", "Couple portraits", "First dance"] },
       { file: "wedding-ceremony-film", ratio: "16:9", tags: ["Vows", "Guest reactions", "Ceremony coverage"] },
-      { file: "live-performance-recap", ratio: "16:9", tags: ["Musicians", "Crowd", "Nighttime event"] }
+      { file: "live-performance-recap", ratio: "16:9", tags: ["Musicians", "Crowd", "Nighttime event"] },
+      { file: "gac-vertical", ratio: "9:16", tags: ["Vertical highlight", "Dance moments", "Social cut"] }
     ]
   },
   {
@@ -66,9 +66,9 @@ window.PORTFOLIO = [
     title: "Product Ads",
     blurb: "Product commercials with the lighting, detail, and pacing that make a brand feel premium.",
     videos: [
+      { file: "capadosa-fragrance-campaign", ratio: "16:9", tags: ["Beauty campaign", "Product lineup", "Behind the scenes"] },
       { file: "dominant", ratio: "16:9", tags: ["Product detail", "Lighting", "Brand reveal"] },
       { file: "wild-and-berry", ratio: "16:9", tags: ["Fragrance", "Product styling", "Close-ups"] },
-      { file: "capadosa-fragrance-campaign", ratio: "16:9", tags: ["Beauty campaign", "Product lineup", "Behind the scenes"] },
       { file: "capadosa-brand-film", ratio: "16:9", tags: ["Brand story", "Product range", "Retail presence"] }
     ]
   },
