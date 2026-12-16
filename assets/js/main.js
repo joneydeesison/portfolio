@@ -276,6 +276,7 @@
       if (!craf) craf = requestAnimationFrame(moveCursor);
     }, { passive: true });
     document.addEventListener("pointerleave", function () { cursor.classList.remove("is-on"); });
+    document.addEventListener("pointerup", function () { cursor.classList.remove("is-down"); });
   }
 
   /* ---------------- Player logic ---------------- */
