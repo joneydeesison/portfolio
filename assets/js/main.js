@@ -540,28 +540,62 @@
     submit.textContent = "Sending…";
     status.className = "form__status"; status.textContent = "";
 
-    var body = new FormData(form);
-    body.append("_replyto", form.email.value);
-    fetch(form.action.replace("formsubmit.co/", "formsubmit.co/ajax/"), {
-      method: "POST",
-      headers: { Accept: "application/json" },
-      body: body
-    })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (res) {
-        if (!res.ok || String(res.j.success) !== "true") throw new Error((res.j && res.j.message) || "fail");
+    function sendAjax() {
+      var body = new FormData(form);
+      body.append("_replyto", form.email.value);
+      return fetch(form.action.replace("formsubmit.co/", "formsubmit.co/ajax/"), {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: body
+      })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok || String(res.j.success) !== "true") throw new Error((res.j && res.j.message) || "fail");
+        });
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    // Backup route: a normal form post to FormSubmit (with its own "I'm not a robot" check),
+    // which then sends the visitor straight back here. Used only if the quick send fails twice.
+    function sendClassic() {
+      var cap = form.querySelector('[name="_captcha"]');
+      if (cap) cap.parentNode.removeChild(cap);
+      var next = form.querySelector('[name="_next"]');
+      if (!next) { next = document.createElement("input"); next.type = "hidden"; next.name = "_next"; form.appendChild(next); }
+      next.value = location.href.split("#")[0].split("?")[0] + "?sent=1#contact";
+      status.className = "form__status"; status.textContent = "One moment, finishing your message…";
+      HTMLFormElement.prototype.submit.call(form);
+    }
+
+    sendAjax()
+      .catch(function (err) {
+        if (window.console) console.warn("Contact form, retrying:", err && err.message);
+        return wait(1200).then(sendAjax);
+      })
+      .then(function () {
         status.className = "form__status is-ok";
         status.textContent = "Thanks for reaching out. Your message was sent.";
         form.reset();
+        submit.disabled = false; submit.innerHTML = submitHTML;
       })
       .catch(function (err) {
-        var why = err && err.message && err.message !== "fail" && err.message !== "Failed to fetch" ? " (" + esc(err.message) + ")" : "";
-        if (window.console) console.warn("Contact form:", err && err.message);
-        status.className = "form__status is-err";
-        status.innerHTML = 'Your message couldn’t be sent. Please try again or <a href="mailto:joneydeesison20@gmail.com" style="text-decoration:underline">email me directly</a>.' + '<small class="form__why">' + why + "</small>";
-      })
-      .finally(function () { submit.disabled = false; submit.innerHTML = submitHTML; });
+        if (window.console) console.warn("Contact form, using backup route:", err && err.message);
+        if (navigator.onLine === false) {
+          status.className = "form__status is-err";
+          status.innerHTML = 'You seem to be offline. Please try again or <a href="mailto:joneydeesison20@gmail.com" style="text-decoration:underline">email me directly</a>.';
+          submit.disabled = false; submit.innerHTML = submitHTML;
+          return;
+        }
+        sendClassic();
+      });
   });
+
+  // Back from the backup route
+  if (/[?&]sent=1/.test(location.search)) {
+    status.className = "form__status is-ok";
+    status.textContent = "Thanks for reaching out. Your message was sent.";
+    if (history.replaceState) history.replaceState(null, "", location.pathname + "#contact");
+  }
 
   /* ---------------- Discord: copy username ---------------- */
   var dc = document.getElementById("discord-copy");
