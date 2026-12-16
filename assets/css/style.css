@@ -200,16 +200,16 @@ section { position: relative; }
 /* ---------- Project card ---------- */
 .project { min-width: 0; }
 .project__label {
-  display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; min-height: 40px;
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; height: 50px; overflow: hidden;
   font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--text-3); padding: 0 2px 12px;
 }
 .project__label b { color: var(--text-2); font-weight: 500; white-space: nowrap; }
 .project__label span { text-align: right; }
 .project--wide { grid-column: span 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: end; }
-.project--wide .project__media { padding-top: 40px; }
+.project--wide .project__media { padding-top: 50px; }
 .project--wide .project__body { padding-bottom: 8px; }
-.project--wide .project__label { justify-content: flex-start; min-height: 0; padding-bottom: 14px; }
+.project--wide .project__label { justify-content: flex-start; height: auto; padding-bottom: 14px; }
 .project--wide .project__label span { text-align: left; }
 .project--wide .project__title { font-size: clamp(24px, 2.4vw, 32px); margin-top: 0; letter-spacing: -0.03em; }
 .project--wide .tabs { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 22px; }
@@ -396,7 +396,7 @@ section { position: relative; }
   .project--wide { grid-column: span 1; display: flex; flex-direction: column; align-items: stretch; }
   .project--wide .project__media { padding-top: 0; order: 2; }
   .project--wide .project__body { display: contents; }
-  .project--wide .project__label { order: 1; justify-content: space-between; min-height: 40px; padding-bottom: 12px; }
+  .project--wide .project__label { order: 1; justify-content: space-between; height: 50px; padding-bottom: 12px; }
   .project--wide .project__label span { text-align: right; }
   .project--wide .project__title { order: 3; }
   .project--wide .tabs { order: 4; }
@@ -422,9 +422,9 @@ section { position: relative; }
   .grid--vertical .player, .grid--mixed .project[data-shape="v"] .player { width: min(100%, 420px); margin-inline: auto; }
   .grid--mixed { grid-template-columns: 1fr; }
   .grid--mixed > .project[data-shape] { grid-column: span 1; }
-  .project__label { flex-direction: column; align-items: flex-start; gap: 4px; min-height: 0; }
+  .project__label { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; height: auto; }
   .project__label span, .project--wide .project__label span { text-align: left; }
-  .project--wide .project__label { align-items: flex-start; min-height: 0; }
+  .project--wide .project__label { align-items: flex-start; height: auto; }
   .field-row { grid-template-columns: 1fr; gap: 0; }
   .tools__grid { grid-template-columns: 1fr; }
   .tool { flex-direction: row; align-items: center; padding: 16px; }
