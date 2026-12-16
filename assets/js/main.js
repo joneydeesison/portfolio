@@ -1,8 +1,8 @@
 /* =========================================================
    Joneydee M. Sison — Portfolio behaviour
-   - Builds the Selected Work section from projects.js
+   - Builds the Selected Work sliders from projects.js
    - Autoplays the most visible video (muted) while scrolling
-   - Lazy-loads videos, custom controls, tabs, contact form
+   - Lazy-loads videos, custom controls with a timeline, contact form
    ========================================================= */
 (function () {
   "use strict";
@@ -16,7 +16,9 @@
     pause: '<svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/></svg>',
     muted: '<svg class="i-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     sound: '<svg class="i-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-    full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
 
   function esc(s) {
@@ -27,42 +29,40 @@
   function ratioCss(r) { return (r || "16:9").replace(":", " / "); }
   function isVertical(r) { var p = (r || "16:9").split(":"); return +p[0] < +p[1]; }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
+  function fmt(t) {
+    if (!isFinite(t)) return "0:00";
+    t = Math.floor(t);
+    var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    return (h ? h + ":" + pad(m) : m) + ":" + pad(s);
+  }
 
-  /* ---------------- Build the work section ---------------- */
+  /* ---------------- Build the work sliders ---------------- */
   var list = document.getElementById("work-list");
   var index = document.getElementById("work-index");
-  var count = 0;
 
-  function playerHTML(project, video) {
-    var ratio = project.ratio;
+  function playerHTML(v) {
+    var label = v.tags.join(" · ");
     return (
-      '<div class="player is-paused" style="--ratio:' + ratioCss(ratio) + '">' +
-        '<img class="player__poster" src="' + POSTER_DIR + video.file + '.jpg" alt="" loading="lazy" decoding="async">' +
+      '<div class="player is-paused" style="--ratio:' + ratioCss(v.ratio) + '">' +
+        '<img class="player__poster" src="' + POSTER_DIR + v.file + '.jpg" alt="" loading="lazy" decoding="async">' +
         '<video muted playsinline loop preload="none" disablepictureinpicture disableremoteplayback ' +
-          'controlslist="nodownload noplaybackrate noremoteplayback" data-src="' + VIDEO_DIR + video.file + '.mp4" ' +
-          'aria-label="' + esc(project.title + (video.label ? " – " + video.label : "")) + '"></video>' +
+          'controlslist="nodownload noplaybackrate noremoteplayback" data-src="' + VIDEO_DIR + v.file + '.mp4" ' +
+          'aria-label="' + esc(label) + '"></video>' +
         '<div class="player__shield" aria-hidden="true"></div>' +
         '<button class="player__center" type="button" aria-label="Play video">' + ICONS.play + '</button>' +
         '<span class="player__loading" aria-hidden="true"></span>' +
         '<div class="player__bar">' +
-          '<button class="pbtn pbtn--play" type="button" aria-label="Play or pause">' + ICONS.play + ICONS.pause + '</button>' +
-          '<button class="pbtn pbtn--mute" type="button" aria-label="Turn sound on or off">' + ICONS.muted + ICONS.sound + '</button>' +
-          '<span class="player__spacer"></span>' +
-          '<button class="pbtn pbtn--full" type="button" aria-label="Full screen">' + ICONS.full + '</button>' +
+          '<input class="player__seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek">' +
+          '<div class="player__row">' +
+            '<button class="pbtn pbtn--play" type="button" aria-label="Play or pause">' + ICONS.play + ICONS.pause + '</button>' +
+            '<button class="pbtn pbtn--mute" type="button" aria-label="Turn sound on or off">' + ICONS.muted + ICONS.sound + '</button>' +
+            '<span class="player__time"><span class="t-cur">0:00</span> / <span class="t-dur">0:00</span></span>' +
+            '<span class="player__spacer"></span>' +
+            '<button class="pbtn pbtn--full" type="button" aria-label="Full screen">' + ICONS.full + '</button>' +
+          '</div>' +
         '</div>' +
         '<div class="player__progress" aria-hidden="true"><i></i></div>' +
       '</div>'
-    );
-  }
-
-  function tabsHTML(project, pid) {
-    if (project.videos.length < 2) return "";
-    return (
-      '<div class="tabs" role="tablist" aria-label="' + esc(project.title) + ' versions">' +
-      project.videos.map(function (v, i) {
-        return '<button class="tab" type="button" role="tab" data-i="' + i + '" aria-controls="' + pid + '" aria-selected="' + (i === 0) + '">' + esc(v.label || "Cut " + (i + 1)) + "</button>";
-      }).join("") +
-      "</div>"
     );
   }
 
@@ -70,80 +70,154 @@
     var num = pad(ci + 1);
     index.insertAdjacentHTML("beforeend", '<a href="#' + cat.id + '"><span>' + num + "</span>" + esc(cat.title) + "</a>");
 
-    var shapes = cat.projects.map(function (p) { return isVertical(p.ratio) ? "v" : "h"; });
-    var allV = shapes.every(function (s) { return s === "v"; });
-    var allH = shapes.every(function (s) { return s === "h"; });
-    var feature = cat.projects.length === 1;
-    var gridClass = allV ? "grid--vertical" : allH ? "grid--horizontal" : "grid--mixed";
+    var vids = cat.videos || [];
+    var anyV = vids.some(function (v) { return isVertical(v.ratio); });
+    var allV = vids.every(function (v) { return isVertical(v.ratio); });
+    var rowClass = allV ? "row--v" : anyV ? "row--mix" : "row--h";
 
-    var html = '<section class="category" id="' + cat.id + '" aria-labelledby="' + cat.id + '-title">' +
-      '<header class="category__head reveal">' +
-        '<span class="category__num">' + num + "</span>" +
-        '<h3 class="category__title" id="' + cat.id + '-title">' + esc(cat.title) + "</h3>" +
-        (cat.blurb ? '<p class="category__blurb">' + esc(cat.blurb) + "</p>" : "") +
-      "</header>";
+    var slides = vids.map(function (v, i) {
+      return '<li class="slide ' + (isVertical(v.ratio) ? "slide--v" : "slide--h") + '" style="--ratio:' + ratioCss(v.ratio) + '" aria-roledescription="slide" aria-label="' + (i + 1) + " of " + vids.length + '">' +
+        '<p class="slide__tags">' + v.tags.map(esc).join(" · ") + "</p>" +
+        playerHTML(v) +
+        "</li>";
+    }).join("");
 
-    if (feature) {
-      var p = cat.projects[0];
-      count++;
-      var fid = "p" + count;
-      html += '<article class="project feature reveal" data-cat="' + ci + '" data-p="0" id="' + fid + '">' +
-        playerHTML(p, p.videos[0]) +
-        '<div class="feature__body">' +
-          '<p class="project__tags">' + pad(count) + " / " + p.tags.map(esc).join(" · ") + "</p>" +
-          '<h4 class="project__title">' + esc(p.title) + "</h4>" +
-          tabsHTML(p, fid) +
-        "</div></article>";
-    } else {
-      html += '<div class="grid ' + gridClass + '">';
-      cat.projects.forEach(function (p, pi) {
-        count++;
-        var pid = "p" + count;
-        var wide = allV && p.videos.length >= 4 && cat.projects.length < 3;
-        var label = '<div class="project__label"><b>' + pad(count) + " /</b><span>" + p.tags.map(esc).join(" · ") + "</span></div>";
-        html += '<article class="project reveal' + (wide ? " project--wide" : "") + '" data-shape="' + shapes[pi] + '" data-cat="' + ci + '" data-p="' + pi + '" id="' + pid + '">' +
-          (wide
-            ? '<div class="project__media">' + playerHTML(p, p.videos[0]) + '</div><div class="project__body">' + label + '<h4 class="project__title">' + esc(p.title) + "</h4>" + tabsHTML(p, pid) + "</div>"
-            : label + playerHTML(p, p.videos[0]) + '<h4 class="project__title">' + esc(p.title) + "</h4>" + tabsHTML(p, pid)) +
-          "</article>";
-      });
-      html += "</div>";
+    var dots = vids.map(function (v, i) {
+      return '<button class="dot-btn" type="button" data-i="' + i + '" aria-label="Go to video ' + (i + 1) + '"></button>';
+    }).join("");
+
+    list.insertAdjacentHTML("beforeend",
+      '<section class="category" id="' + cat.id + '" aria-labelledby="' + cat.id + '-title">' +
+        '<header class="category__head reveal">' +
+          '<span class="category__num">' + num + "</span>" +
+          '<div><h3 class="category__title" id="' + cat.id + '-title">' + esc(cat.title) + "</h3>" +
+          (cat.blurb ? '<p class="category__blurb">' + esc(cat.blurb) + "</p>" : "") + "</div>" +
+          '<div class="slider__nav">' +
+            '<span class="slider__count"><b class="s-cur">01</b> / ' + pad(vids.length) + "</span>" +
+            '<button class="snav snav--prev" type="button" aria-label="Previous video">' + ICONS.prev + "</button>" +
+            '<button class="snav snav--next" type="button" aria-label="Next video">' + ICONS.next + "</button>" +
+          "</div>" +
+        "</header>" +
+        '<div class="slider ' + rowClass + ' reveal" aria-roledescription="carousel" aria-label="' + esc(cat.title) + ' videos">' +
+          '<ul class="slider__track">' + slides + "</ul>" +
+          '<div class="slider__dots">' + dots + "</div>" +
+        "</div>" +
+      "</section>");
+  });
+
+  /* ---------------- Sliders ---------------- */
+  document.querySelectorAll(".category").forEach(function (sec) {
+    var track = sec.querySelector(".slider__track");
+    var slides = Array.prototype.slice.call(track.children);
+    var dots = Array.prototype.slice.call(sec.querySelectorAll(".dot-btn"));
+    var prev = sec.querySelector(".snav--prev");
+    var next = sec.querySelector(".snav--next");
+    var cur = sec.querySelector(".s-cur");
+
+    function goTo(i) {
+      i = Math.max(0, Math.min(slides.length - 1, i));
+      var s = slides[i];
+      track.scrollTo({ left: s.offsetLeft - track.offsetLeft - parseFloat(getComputedStyle(track).paddingLeft || 0), behavior: "smooth" });
     }
-    html += "</section>";
-    list.insertAdjacentHTML("beforeend", html);
+    function activeIndex() {
+      var left = track.scrollLeft, best = 0, bestD = Infinity;
+      var pl = parseFloat(getComputedStyle(track).paddingLeft || 0);
+      slides.forEach(function (s, i) {
+        var d = Math.abs(s.offsetLeft - track.offsetLeft - pl - left);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      return best;
+    }
+    function update() {
+      var i = activeIndex();
+      var atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+      if (atEnd) i = slides.length - 1;
+      dots.forEach(function (d, k) { d.classList.toggle("is-active", k === i); d.setAttribute("aria-current", k === i ? "true" : "false"); });
+      cur.textContent = pad(i + 1);
+      prev.disabled = track.scrollLeft <= 4;
+      next.disabled = atEnd;
+    }
+    prev.addEventListener("click", function () { goTo(activeIndex() - 1); });
+    next.addEventListener("click", function () { goTo(activeIndex() + 1); });
+    dots.forEach(function (d) { d.addEventListener("click", function () { goTo(+d.dataset.i); }); });
+    var t;
+    track.addEventListener("scroll", function () { clearTimeout(t); t = setTimeout(update, 60); }, { passive: true });
+    window.addEventListener("resize", update);
+    update();
   });
 
   /* ---------------- Player logic ---------------- */
   var players = [];
-  var current = null;          // player currently auto-playing
+  var current = null;          // player currently playing
   var userPaused = new WeakSet();
-  var soundOn = null;           // player the visitor unmuted
+  var soundOn = null;          // player the visitor unmuted
 
   function Player(el) {
     this.el = el;
     this.video = el.querySelector("video");
-    this.poster = el.querySelector(".player__poster");
     this.bar = el.querySelector(".player__progress i");
+    this.seek = el.querySelector(".player__seek");
+    this.tCur = el.querySelector(".t-cur");
+    this.tDur = el.querySelector(".t-dur");
     this.ratio = 0;
     this.loaded = false;
+    this.seeking = false;
     var self = this, v = this.video;
 
-    v.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     v.addEventListener("playing", function () { el.classList.add("is-playing", "has-started"); el.classList.remove("is-paused", "is-waiting", "is-blocked"); });
     v.addEventListener("pause", function () { el.classList.remove("is-playing"); el.classList.add("is-paused"); });
     v.addEventListener("waiting", function () { el.classList.add("is-waiting"); });
     v.addEventListener("canplay", function () { el.classList.remove("is-waiting"); });
+    v.addEventListener("loadedmetadata", function () { self.tDur.textContent = fmt(v.duration); });
     v.addEventListener("timeupdate", function () {
-      if (v.duration) self.bar.style.width = (v.currentTime / v.duration * 100) + "%";
+      if (!v.duration) return;
+      var p = v.currentTime / v.duration;
+      self.bar.style.width = (p * 100) + "%";
+      self.tCur.textContent = fmt(v.currentTime);
+      if (!self.seeking) { self.seek.value = Math.round(p * 1000); self.paintSeek(); }
     });
 
+    // Timeline: drag or tap to jump to any moment
+    function seekTo() {
+      self.load();
+      var go = function () {
+        if (v.duration) {
+          v.currentTime = (self.seek.value / 1000) * v.duration;
+          self.tCur.textContent = fmt(v.currentTime);
+        }
+      };
+      if (v.readyState >= 1) go(); else v.addEventListener("loadedmetadata", go, { once: true });
+      self.paintSeek();
+    }
+    this.seek.addEventListener("pointerdown", function (e) { e.stopPropagation(); self.seeking = true; });
+    this.seek.addEventListener("input", seekTo);
+    this.seek.addEventListener("change", function () { seekTo(); self.seeking = false; });
+    this.seek.addEventListener("pointerup", function () { self.seeking = false; });
+    this.seek.addEventListener("click", function (e) { e.stopPropagation(); });
+
+    // Touch: first tap shows the controls, a second tap plays/pauses
+    var lastPointer = "mouse", hideT;
+    el.addEventListener("pointerdown", function (e) { lastPointer = e.pointerType; });
+    function showUI() {
+      el.classList.add("show-ui");
+      clearTimeout(hideT);
+      hideT = setTimeout(function () { el.classList.remove("show-ui"); }, 3000);
+    }
+    el.querySelector(".player__bar").addEventListener("pointerdown", showUI);
+    el.querySelector(".player__shield").addEventListener("click", function () {
+      if (lastPointer === "touch" && !el.classList.contains("show-ui")) { showUI(); return; }
+      showUI();
+      self.toggle();
+    });
     el.querySelector(".pbtn--play").addEventListener("click", function (e) { e.stopPropagation(); self.toggle(); });
-    el.querySelector(".player__shield").addEventListener("click", function () { self.toggle(); });
     el.querySelector(".player__center").addEventListener("click", function () { self.play(true); });
     el.querySelector(".pbtn--mute").addEventListener("click", function (e) { e.stopPropagation(); self.toggleSound(); });
     el.querySelector(".pbtn--full").addEventListener("click", function (e) { e.stopPropagation(); self.fullscreen(); });
   }
+  Player.prototype.paintSeek = function () {
+    this.seek.style.setProperty("--p", (this.seek.value / 10) + "%");
+  };
   Player.prototype.load = function () {
     if (this.loaded) return;
     this.loaded = true;
@@ -159,11 +233,9 @@
     var pr = this.video.play();
     if (pr && pr.catch) pr.catch(function (err) {
       if (err && err.name === "NotAllowedError") { self.el.classList.add("is-blocked"); return; }
-      // Interrupted by a source change or still loading: try again once it can play
-      self.video.addEventListener("canplay", function retry() {
-        self.video.removeEventListener("canplay", retry);
+      self.video.addEventListener("canplay", function () {
         if (current === self && self.video.paused) self.video.play().catch(function () { self.el.classList.add("is-blocked"); });
-      });
+      }, { once: true });
     });
   };
   Player.prototype.pause = function () { this.video.pause(); };
@@ -195,17 +267,6 @@
     else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
     else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
   };
-  Player.prototype.swap = function (video, ratio) {
-    var v = this.video, wasMuted = v.muted;
-    v.pause();
-    this.el.classList.remove("has-started", "is-playing");
-    this.bar.style.width = "0";
-    this.poster.src = POSTER_DIR + video.file + ".jpg";
-    v.dataset.src = VIDEO_DIR + video.file + ".mp4";
-    this.loaded = false;
-    v.muted = wasMuted;
-    this.play(true);
-  };
 
   document.querySelectorAll(".player").forEach(function (el) {
     var p = new Player(el);
@@ -213,29 +274,14 @@
     players.push(p);
   });
 
-  // Tabs: switch between cuts of the same project
-  document.querySelectorAll(".project").forEach(function (card) {
-    var project = data[+card.dataset.cat].projects[+card.dataset.p];
-    var player = card.querySelector(".player")._player;
-    card.querySelectorAll(".tab").forEach(function (tab) {
-      tab.addEventListener("click", function () {
-        card.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-selected", "false"); });
-        tab.setAttribute("aria-selected", "true");
-        var vid = project.videos[+tab.dataset.i];
-        player.swap(vid, vid.ratio || project.ratio);
-      });
-    });
-  });
-
-  // Lazy load: start fetching videos shortly before they reach the screen
+  // Lazy load + visibility (works for vertical page scroll and sideways slider scroll)
   if ("IntersectionObserver" in window) {
     var near = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (e.isIntersecting) { e.target._player.load(); near.unobserve(e.target); }
       });
-    }, { rootMargin: "400px 0px" });
+    }, { rootMargin: "300px 0px" });
 
-    // Visibility: the most visible video plays, everything else pauses
     var thresholds = [];
     for (var t = 0; t <= 20; t++) thresholds.push(t / 20);
     var vis = new IntersectionObserver(function (entries) {
@@ -255,21 +301,20 @@
     pickTimer = setTimeout(function () {
       var best = null;
       players.forEach(function (p) {
-        if (p.ratio >= 0.55 && (!best || p.ratio > best.ratio)) best = p;
+        if (p.ratio >= 0.6 && (!best || p.ratio > best.ratio)) best = p;
       });
-      // Pause anything that scrolled away
       players.forEach(function (p) {
-        if (p !== best && !p.video.paused && p.ratio < 0.3) { p.pause(); if (soundOn === p) p.mute(); }
+        if (p !== best && !p.video.paused && p.ratio < 0.35) { p.pause(); if (soundOn === p) p.mute(); }
       });
       if (!best) return;
-      if (current && current !== best && !current.video.paused && current.ratio >= 0.55 && soundOn === current) return; // keep the one with sound
+      // Keep the video the visitor is listening to, while it is still on screen
+      if (current && current !== best && !current.video.paused && current.ratio >= 0.6 && soundOn === current) return;
       if (current && current !== best) current.pause();
       if (!reduceMotion && !userPaused.has(best) && best.video.paused) best.play(false);
       current = best;
-    }, 120);
+    }, 140);
   }
 
-  // Pause when the tab is hidden
   document.addEventListener("visibilitychange", function () {
     if (document.hidden && current) current.pause();
     else if (!document.hidden) pickActive();
@@ -346,15 +391,26 @@
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        if (!res.ok || String(res.j.success) !== "true") throw new Error("fail");
+        if (!res.ok || String(res.j.success) !== "true") throw new Error((res.j && res.j.message) || "fail");
         status.className = "form__status is-ok";
         status.textContent = "Thanks for reaching out. Your message was sent.";
         form.reset();
       })
-      .catch(function () {
+      .catch(function (err) {
+        var why = err && err.message && err.message !== "fail" && err.message !== "Failed to fetch" ? " (" + esc(err.message) + ")" : "";
+        if (window.console) console.warn("Contact form:", err && err.message);
         status.className = "form__status is-err";
-        status.innerHTML = 'Your message couldn’t be sent. Please try again or <a href="mailto:joneydeesison20@gmail.com" style="text-decoration:underline">email me directly</a>.';
+        status.innerHTML = 'Your message couldn’t be sent. Please try again or <a href="mailto:joneydeesison20@gmail.com" style="text-decoration:underline">email me directly</a>.' + '<small class="form__why">' + why + "</small>";
       })
       .finally(function () { submit.disabled = false; submit.innerHTML = submitHTML; });
+  });
+
+  /* ---------------- Discord: copy username ---------------- */
+  var dc = document.getElementById("discord-copy");
+  if (dc) dc.addEventListener("click", function () {
+    var name = dc.dataset.user, hint = dc.querySelector(".copy-hint");
+    var done = function () { hint.textContent = "Copied"; dc.classList.add("is-copied"); setTimeout(function () { hint.textContent = "Tap to copy"; dc.classList.remove("is-copied"); }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(name).then(done, function () { window.prompt("Discord username:", name); });
+    else window.prompt("Discord username:", name);
   });
 })();
