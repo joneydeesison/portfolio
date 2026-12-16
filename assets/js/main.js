@@ -483,7 +483,7 @@
         if (idxMap[id]) { Object.keys(idxMap).forEach(function (k) { idxMap[k].classList.toggle("is-active", k === id); }); }
       });
     }, { rootMargin: "-45% 0px -50% 0px" });
-    ["about", "work", "tools", "contact"].forEach(function (id) { var el = document.getElementById(id); if (el) spy.observe(el); });
+    ["about", "work", "tools", "faq", "contact"].forEach(function (id) { var el = document.getElementById(id); if (el) spy.observe(el); });
     data.forEach(function (c) { spy.observe(document.getElementById(c.id)); });
 
     // Reveal-on-scroll
@@ -498,7 +498,7 @@
       });
     }, { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
     // Stagger: items that sit side by side fade up one after another
-    document.querySelectorAll(".tools__grid, .intro").forEach(function (g) {
+    document.querySelectorAll(".tools__grid, .intro, .faq__list").forEach(function (g) {
       var k = 0;
       Array.prototype.forEach.call(g.children, function (c) { if (c.classList.contains("reveal")) c.style.setProperty("--d", ((k++ % 4) * 90) + "ms"); });
     });
@@ -506,6 +506,19 @@
   } else {
     document.querySelectorAll(".reveal").forEach(function (el) { el.classList.add("is-visible"); });
   }
+
+  /* ---------------- FAQ accordion ---------------- */
+  document.querySelectorAll(".faq__item").forEach(function (item, i, all) {
+    var btn = item.querySelector(".faq__q button");
+    btn.addEventListener("click", function () {
+      var open = !item.classList.contains("is-open");
+      Array.prototype.forEach.call(all, function (o) {
+        o.classList.remove("is-open");
+        o.querySelector(".faq__q button").setAttribute("aria-expanded", "false");
+      });
+      if (open) { item.classList.add("is-open"); btn.setAttribute("aria-expanded", "true"); }
+    });
+  });
 
   /* ---------------- Contact form ---------------- */
   var form = document.getElementById("contact-form");
