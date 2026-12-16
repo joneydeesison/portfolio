@@ -157,7 +157,14 @@
     if (current && current !== this) current.pause();
     current = this;
     var pr = this.video.play();
-    if (pr && pr.catch) pr.catch(function () { self.el.classList.add("is-blocked"); });
+    if (pr && pr.catch) pr.catch(function (err) {
+      if (err && err.name === "NotAllowedError") { self.el.classList.add("is-blocked"); return; }
+      // Interrupted by a source change or still loading: try again once it can play
+      self.video.addEventListener("canplay", function retry() {
+        self.video.removeEventListener("canplay", retry);
+        if (current === self && self.video.paused) self.video.play().catch(function () { self.el.classList.add("is-blocked"); });
+      });
+    });
   };
   Player.prototype.pause = function () { this.video.pause(); };
   Player.prototype.toggle = function () {
@@ -195,7 +202,6 @@
     this.bar.style.width = "0";
     this.poster.src = POSTER_DIR + video.file + ".jpg";
     v.dataset.src = VIDEO_DIR + video.file + ".mp4";
-    v.removeAttribute("src"); v.load();
     this.loaded = false;
     v.muted = wasMuted;
     this.play(true);
