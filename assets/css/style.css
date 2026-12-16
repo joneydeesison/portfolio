@@ -432,7 +432,7 @@ section { position: relative; }
 /* ---------- Responsive ---------- */
 @media (max-width: 1080px) {
   .intro { grid-template-columns: 1fr; }
-  .profile { min-height: 0; aspect-ratio: 4 / 4.4; max-height: 760px; }
+  .profile { min-height: 0; width: 100%; aspect-ratio: 4 / 4.4; max-height: 760px; }
   .services { grid-template-columns: 1fr 1fr 1fr; }
   .tools__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
