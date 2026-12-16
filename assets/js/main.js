@@ -10,6 +10,31 @@
   var VIDEO_DIR = "videos/";
   var POSTER_DIR = "posters/";
   var data = window.PORTFOLIO || [];
+  var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  /* Headline: reveal word by word on load */
+  var headline = document.querySelector(".intro__headline");
+  if (headline && !REDUCED) {
+    var wi = 0;
+    (function split(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (n) {
+        if (n.nodeType === 3) {
+          var frag = document.createDocumentFragment();
+          n.textContent.split(/(\s+)/).forEach(function (part) {
+            if (!part) return;
+            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+            var w = document.createElement("span");
+            w.className = "word";
+            w.style.setProperty("--wi", wi++);
+            w.textContent = part;
+            frag.appendChild(w);
+          });
+          node.replaceChild(frag, n);
+        } else if (n.nodeType === 1) { split(n); }
+      });
+    })(headline);
+    headline.classList.add("is-split");
+  }
 
   var ICONS = {
     play: '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>',
@@ -140,11 +165,118 @@
     prev.addEventListener("click", function () { goTo(activeIndex() - 1); });
     next.addEventListener("click", function () { goTo(activeIndex() + 1); });
     dots.forEach(function (d) { d.addEventListener("click", function () { goTo(+d.dataset.i); }); });
+    // Focus effect: slides fully in view are bright, partly hidden ones dim and shrink a little
+    var fx = 0;
+    function focusFx() {
+      fx = 0;
+      var tr = track.getBoundingClientRect();
+      slides.forEach(function (s) {
+        var r = s.getBoundingClientRect();
+        var shown = Math.max(0, Math.min(r.right, tr.right) - Math.max(r.left, tr.left));
+        var v = r.width ? Math.min(1, shown / r.width) : 1;
+        v = Math.round(Math.min(1, v * 1.15) * 100) / 100;
+        s.style.setProperty("--vis", v);
+      });
+    }
+    function queueFx() { if (!fx) fx = requestAnimationFrame(focusFx); }
+
     var t;
-    track.addEventListener("scroll", function () { clearTimeout(t); t = setTimeout(update, 60); }, { passive: true });
-    window.addEventListener("resize", update);
+    track.addEventListener("scroll", function () { queueFx(); clearTimeout(t); t = setTimeout(update, 60); }, { passive: true });
+    window.addEventListener("resize", function () { update(); queueFx(); });
     update();
+    focusFx();
+
+    /* Mouse press-and-drag scrolling with glide + snap (touch already swipes natively) */
+    var drag = null, moved = false, glide = 0;
+    function nearestToVelocity(v) {
+      var i = activeIndex();
+      var pl = parseFloat(getComputedStyle(track).paddingLeft || 0);
+      var base = slides[i].offsetLeft - track.offsetLeft - pl;
+      if (v > 0.25 && base < track.scrollLeft - 2) i++;
+      else if (v < -0.25 && base > track.scrollLeft + 2) i--;
+      return i;
+    }
+    function settle(v) {
+      // glide a little with the release speed, then snap to the nearest video
+      var speed = v * 16;
+      function step() {
+        speed *= 0.92;
+        track.scrollLeft += speed;
+        if (Math.abs(speed) > 0.6 && !(REDUCED)) { glide = requestAnimationFrame(step); }
+        else {
+          glide = 0;
+          goTo(nearestToVelocity(v));
+          setTimeout(function () { track.classList.remove("is-free"); }, 450);
+        }
+      }
+      if (REDUCED) speed = 0;
+      glide = requestAnimationFrame(step);
+    }
+    track.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      if (e.target.closest(".player__bar, button, a, input")) return;
+      cancelAnimationFrame(glide);
+      drag = { x: e.clientX, left: track.scrollLeft, lastX: e.clientX, lastT: performance.now(), v: 0, id: e.pointerId };
+      moved = false;
+    });
+    window.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x;
+      if (!moved && Math.abs(dx) > 6) {
+        moved = true;
+        track.classList.add("is-dragging", "is-free");
+        try { track.setPointerCapture(drag.id); } catch (err) {}
+      }
+      if (!moved) return;
+      e.preventDefault();
+      track.scrollLeft = drag.left - dx;
+      var now = performance.now(), dt = Math.max(1, now - drag.lastT);
+      drag.v = 0.7 * drag.v + 0.3 * (-(e.clientX - drag.lastX) / dt);
+      drag.lastX = e.clientX; drag.lastT = now;
+    });
+    function endDrag(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      var wasMoved = moved, v = drag.v;
+      if (performance.now() - drag.lastT > 90) v = 0; // held still before letting go
+      drag = null;
+      track.classList.remove("is-dragging");
+      if (wasMoved) settle(v);
+    }
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+    // A drag must not count as a click (so it never pauses/plays the video)
+    track.addEventListener("click", function (e) {
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+    }, true);
+    track.addEventListener("dragstart", function (e) { e.preventDefault(); });
   });
+
+  /* "Drag" cursor circle over sliders (mouse devices only) */
+  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    var cursor = document.createElement("div");
+    cursor.className = "drag-cursor";
+    cursor.setAttribute("aria-hidden", "true");
+    cursor.innerHTML = "<span>Drag</span>";
+    document.body.appendChild(cursor);
+    var cx = 0, cy = 0, tx = 0, ty = 0, craf = 0;
+    function moveCursor() {
+      cx += (tx - cx) * 0.25; cy += (ty - cy) * 0.25;
+      cursor.style.transform = "translate3d(" + cx + "px," + cy + "px,0)";
+      craf = (Math.abs(tx - cx) > 0.3 || Math.abs(ty - cy) > 0.3) ? requestAnimationFrame(moveCursor) : 0;
+    }
+    document.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse") return;
+      tx = e.clientX; ty = e.clientY;
+      var over = e.target.closest && e.target.closest(".slider__track");
+      var onControl = e.target.closest && e.target.closest(".player__bar, button, a, input");
+      var show = !!over && !onControl;
+      if (show && !cursor.classList.contains("is-on")) { cx = tx; cy = ty; }
+      cursor.classList.toggle("is-on", show);
+      cursor.classList.toggle("is-down", show && document.querySelector(".slider__track.is-dragging") !== null);
+      if (!craf) craf = requestAnimationFrame(moveCursor);
+    }, { passive: true });
+    document.addEventListener("pointerleave", function () { cursor.classList.remove("is-on"); });
+  }
 
   /* ---------------- Player logic ---------------- */
   var players = [];
@@ -355,8 +487,20 @@
 
     // Reveal-on-scroll
     var rev = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("is-visible"); rev.unobserve(e.target); } });
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var el = e.target;
+        el.classList.add("is-visible");
+        rev.unobserve(el);
+        // once it has faded in, drop the reveal styles so hover effects respond instantly
+        setTimeout(function () { el.classList.remove("reveal", "is-visible"); el.style.removeProperty("--d"); }, 1600);
+      });
     }, { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+    // Stagger: items that sit side by side fade up one after another
+    document.querySelectorAll(".tools__grid, .intro").forEach(function (g) {
+      var k = 0;
+      Array.prototype.forEach.call(g.children, function (c) { if (c.classList.contains("reveal")) c.style.setProperty("--d", ((k++ % 4) * 90) + "ms"); });
+    });
     document.querySelectorAll(".reveal").forEach(function (el) { rev.observe(el); });
   } else {
     document.querySelectorAll(".reveal").forEach(function (el) { el.classList.add("is-visible"); });
